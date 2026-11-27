@@ -85,6 +85,9 @@ namespace Aethiumian.AI
 
         void Start()
         {
+            // A role change can load and start a tree before this component's first Unity Start.
+            if (behaviourTree != null) return;
+
             CreateBehaviourTree();
             if (!_startBlocked && awakeStart && !behaviourTree.IsRunning)
             {
@@ -170,7 +173,7 @@ namespace Aethiumian.AI
         public void Reload(BehaviourTreeData behaviourTreeData) => Reload(behaviourTreeData, autoRestart);
 
         /// <summary>
-        /// Reload the entire behaviour tree with given data
+        /// Reloads the behaviour tree with the given data and requests startup when auto-restart is enabled.
         /// </summary>
         public void Reload(BehaviourTreeData behaviourTreeData, bool autoRestart)
         {
@@ -179,7 +182,7 @@ namespace Aethiumian.AI
             if (behaviourTree != null && behaviourTree.IsRunning) behaviourTree.End();
             if (behaviourTreeData == null) return;
             CreateBehaviourTree();
-            if (autoRestart) RunAfterInitialize();
+            if (autoRestart) Start(true);
         }
 
         public void Reload(bool autoRestart)
