@@ -14,6 +14,13 @@ namespace Aethiumian.AI.Editor
         {
             AI aiComponent = property.serializedObject.targetObject as AI;
             BehaviourTree bt = aiComponent ? aiComponent.BehaviourTree : property.GetAIValue() as BehaviourTree;
+            return GetTreeHeight(bt);
+        }
+
+        private static float GetTreeHeight(BehaviourTree bt)
+        {
+            if (bt == null) return 4 * EditorGUIUtility.singleLineHeight;
+
             int pCount = 0;
             pCount++;//header
             pCount++;//edit
@@ -65,16 +72,39 @@ namespace Aethiumian.AI.Editor
 
         public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
         {
-            GUIContent label2;
             AI aiComponent = property.serializedObject.targetObject as AI;
             BehaviourTree bt = aiComponent ? aiComponent.BehaviourTree : property.GetAIValue() as BehaviourTree;
+            BehaviourTreeData data = property.serializedObject.FindProperty(AI.DataFieldName)?.objectReferenceValue as BehaviourTreeData;
+            using (new EditorGUI.PropertyScope(position, label, property))
+                DrawTree(position, label, bt, data, aiComponent);
+        }
+
+        /// <summary>Draws the live tree without reading it from a serialized field on the AI component.</summary>
+        internal void DrawRuntimeTree(AI ai)
+        {
+            BehaviourTree tree = ai.BehaviourTree;
+            Rect position = EditorGUILayout.GetControlRect(false, GetTreeHeight(tree));
+            DrawTree(position, new GUIContent("Behaviour Tree"), tree, ai.Data, ai);
+        }
+
+        private void DrawTree(Rect position, GUIContent label, BehaviourTree bt, BehaviourTreeData data, AI ai)
+        {
+            GUIContent label2;
             Rect singleRect = position;
             singleRect.height = EditorGUIUtility.singleLineHeight;
 
             //head
-            label = EditorGUI.BeginProperty(position, label, property);
             EditorGUI.LabelField(singleRect, label);
             EditorGUI.indentLevel++;
+
+            if (bt == null)
+            {
+                singleRect.y += EditorGUIUtility.singleLineHeight;
+                EditorGUI.LabelField(singleRect, "Behaviour Tree not running");
+                DrawButtons(data, ai, singleRect);
+                EditorGUI.indentLevel--;
+                return;
+            }
 
             //initialize
             label = new GUIContent { text = nameof(bt.IsInitialized).ToTitleCase() };
@@ -175,9 +205,8 @@ namespace Aethiumian.AI.Editor
                     EditorGUI.LabelField(singleRect, "");
                 }
             }
-            DrawButtons(property, bt, singleRect);
+            DrawButtons(data, ai, singleRect);
 
-            EditorGUI.EndProperty();
             EditorGUI.indentLevel--;
         }
 
@@ -248,7 +277,7 @@ namespace Aethiumian.AI.Editor
             return singleRect;
         }
 
-        private void DrawButtons(SerializedProperty property, BehaviourTree bt, Rect singleRect)
+        private static void DrawButtons(BehaviourTreeData data, AI ai, Rect singleRect)
         {
             //button
             GUIContent label;
@@ -257,7 +286,6 @@ namespace Aethiumian.AI.Editor
             singleRect.y += EditorGUIUtility.singleLineHeight;
             if (GUI.Button(singleRect, label))
             {
-                BehaviourTreeData data = property.serializedObject.FindProperty(AI.DataFieldName)?.objectReferenceValue as BehaviourTreeData;
                 AIEditorWindow.ShowWindow(data);
             }
 
@@ -265,7 +293,7 @@ namespace Aethiumian.AI.Editor
             singleRect.y += EditorGUIUtility.singleLineHeight;
             if (GUI.Button(singleRect, label))
             {
-                AIInspector.ShowWindow(property.serializedObject.targetObject as AI);
+                AIInspector.ShowWindow(ai);
             }
 
         }

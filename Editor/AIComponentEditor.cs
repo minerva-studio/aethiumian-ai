@@ -9,6 +9,8 @@ namespace Aethiumian.AI.Editor
     [CustomEditor(typeof(AI))]
     internal sealed class AIComponentEditor : UnityEditor.Editor
     {
+        private readonly BehaviourTreeEditor behaviourTreeEditor = new();
+
         public override void OnInspectorGUI()
         {
             AI ai = (AI)target;
@@ -23,6 +25,7 @@ namespace Aethiumian.AI.Editor
             }
 
             serializedObject.ApplyModifiedProperties();
+            behaviourTreeEditor.DrawRuntimeTree(ai);
             if (Application.isPlaying)
             {
                 EditorGUILayout.Space();

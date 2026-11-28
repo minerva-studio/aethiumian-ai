@@ -17,7 +17,7 @@ namespace Aethiumian.AI
         private MonoBehaviour controlTarget;
         [SerializeField]
         private BehaviourTreeData data;
-        [SerializeField]
+        [System.NonSerialized]
         private BehaviourTree behaviourTree;
 
         [Tooltip("Set AI start when enter scene")]
@@ -74,25 +74,16 @@ namespace Aethiumian.AI
 #endif
         private void Awake()
         {
-            if (!Data)
-            {
-                enabled = false;
-                return;
-            }
-
-            _autoRestart = autoRestart;
+            if (!Data) enabled = false;
         }
 
         void Start()
         {
-            // A role change can load and start a tree before this component's first Unity Start.
+            // An explicit start or reload can already have installed the runtime tree.
             if (behaviourTree != null) return;
 
             CreateBehaviourTree();
-            if (!_startBlocked && awakeStart && !behaviourTree.IsRunning)
-            {
-                RunAfterInitialize();
-            }
+            if (!_startBlocked && awakeStart) Start(autoRestart);
             else { _autoRestart = false; }
         }
 
@@ -120,7 +111,7 @@ namespace Aethiumian.AI
 
         private void OnDestroy()
         {
-            if (behaviourTree != null && behaviourTree.IsRunning) behaviourTree.End();
+            behaviourTree?.End();
         }
 
         private void OnEnable()
@@ -133,11 +124,6 @@ namespace Aethiumian.AI
             behaviourTree?.RefreshTimerState();
         }
 
-        private void RunAfterInitialize()
-        {
-            behaviourTree?.StartWhenInitialized();
-        }
-
         void CreateBehaviourTree()
         {
             behaviourTree = new BehaviourTree(Data, gameObject, controlTarget);
@@ -145,14 +131,18 @@ namespace Aethiumian.AI
 
         [ContextMenu("Start Behaviour Tree")]
         public void StartBehaviourTree() => Start(autoRestart);
+
+        /// <summary>Starts the configured tree once it is initialized, even before Unity calls Start.</summary>
+        /// <param name="autoRestart">Whether the driver should restart the tree after it stops.</param>
 #pragma warning disable UNT0006 
         public void Start(bool autoRestart)
 #pragma warning restore UNT0006  
         {
             this._autoRestart = autoRestart;
             _startBlocked = false;
-            if (behaviourTree == null) return;
-            if (!behaviourTree.IsRunning) RunAfterInitialize();
+            if (!Data) return;
+            if (behaviourTree == null) CreateBehaviourTree();
+            behaviourTree.StartWhenInitialized();
         }
 
         /// <summary>
@@ -162,9 +152,9 @@ namespace Aethiumian.AI
         public void Reload()
         {
             if (behaviourTree == null) return;
-            if (behaviourTree.IsRunning) behaviourTree.End();
+            behaviourTree.End();
             CreateBehaviourTree();
-            if (autoRestart) RunAfterInitialize();
+            if (autoRestart) behaviourTree.StartWhenInitialized();
         }
 
         /// <summary>
@@ -173,13 +163,17 @@ namespace Aethiumian.AI
         public void Reload(BehaviourTreeData behaviourTreeData) => Reload(behaviourTreeData, autoRestart);
 
         /// <summary>
-        /// Reloads the behaviour tree with the given data and requests startup when auto-restart is enabled.
+        /// Replaces the runtime tree, cancelling any queued start on the previous tree.
         /// </summary>
+        /// <param name="behaviourTreeData">The new tree asset, or null to clear the tree and disable the driver.</param>
+        /// <param name="autoRestart">Whether to start the new tree and restart it after it stops.</param>
         public void Reload(BehaviourTreeData behaviourTreeData, bool autoRestart)
         {
+            behaviourTree?.End();
+            behaviourTree = null;
+            _autoRestart = false;
             this.Data = behaviourTreeData;
             this.autoRestart = autoRestart;
-            if (behaviourTree != null && behaviourTree.IsRunning) behaviourTree.End();
             if (behaviourTreeData == null) return;
             CreateBehaviourTree();
             if (autoRestart) Start(true);
